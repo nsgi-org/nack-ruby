@@ -1,0 +1,218 @@
+# frozen_string_literal: true
+
+require_relative "../../nack"
+
+module Nack
+  class Middleware
+    class Lint < Middleware
+      module Check
+        module_function
+
+        def request_fields(fields, name)
+          raise SpecError, "#{name} must be an Array, got #{fields.inspect}" unless fields.is_a?(Array)
+          fields.each do |field|
+            strings = field.map(&:get_string) if field.is_a?(Array) && field.all?(IO::Buffer)
+            raise SpecError, "#{name} must carry fields of IO::Buffers holding a lowercase token and message text, got #{(strings || field).inspect}" unless Spec.valid_field?(strings)
+          end
+        end
+
+        def response_fields(fields, name)
+          raise SpecError, "#{name} must be an Array, got #{fields.inspect}" unless fields.is_a?(Array)
+          fields.each do |field|
+            raise SpecError, "#{name} must carry fields of Strings holding a lowercase token and message text, got #{field.inspect}" unless Spec.valid_field?(field)
+          end
+        end
+
+        def response_headers(headers, status)
+          response_fields(headers, "headers")
+          headers.each { |name,| raise SpecError, "headers of a #{status} must not carry #{name}" if Spec.connection_header?(name, status) }
+        end
+
+        def content_length(bytesize, content_lengths)
+          content_lengths.each do |content_length|
+            raise SpecError, "body must produce the #{content_length} bytes content-length declares, got #{bytesize}" unless bytesize == content_length
+          end
+        end
+      end
+      private_constant :Check
+
+      class Stream
+        def initialize(stream)
+          @stream = stream
+        end
+
+        def read
+          chunk = @stream.read
+          return chunk if chunk.nil? || (chunk.is_a?(IO::Buffer) && !chunk.empty?)
+          raise SpecError, "#read must return a non-empty IO::Buffer or nil, got #{chunk.inspect}"
+        end
+      end
+      private_constant :Stream
+
+      class Request
+        def initialize(request)
+          @request = request
+        end
+
+        def scheme
+          @request.scheme
+        end
+
+        def http_version
+          @request.http_version
+        end
+
+        def remote_address
+          @request.remote_address
+        end
+
+        def remote_port
+          @request.remote_port
+        end
+
+        def local_address
+          @request.local_address
+        end
+
+        def local_port
+          @request.local_port
+        end
+
+        def connection
+          @request.connection
+        end
+
+        def request_method
+          @request.request_method
+        end
+
+        def protocol
+          @request.protocol
+        end
+
+        def authority
+          @request.authority
+        end
+
+        def path
+          @request.path
+        end
+
+        def query
+          @request.query
+        end
+
+        def headers
+          @request.headers
+        end
+
+        def content_length
+          @request.content_length
+        end
+
+        def variable(name)
+          @request.variable(name)
+        end
+
+        def body
+          Stream.new(@request.body)
+        end
+
+        def trailers
+          Check.request_fields(@request.trailers, "trailers")
+        end
+
+        def inform(status, headers)
+          raise SpecError, "interim status must be an Integer in 100..199 other than 101, got #{status.inspect}" unless Spec.valid_interim_status?(status)
+          Check.response_headers(headers, status)
+          informed = @request.inform(status, headers)
+          raise SpecError, "#inform must return true or false, got #{informed.inspect}" unless informed == true || informed == false
+          informed
+        end
+
+        def tunnel
+          Stream.new(@request.tunnel)
+        end
+      end
+      private_constant :Request
+
+      class Body
+        def initialize(body, content_lengths)
+          @body = body
+          @content_lengths = content_lengths
+        end
+
+        def each
+          bytesize = 0
+          @body.each do |chunk|
+            case chunk
+            when String then bytesize += chunk.bytesize
+            when IO::Buffer then bytesize += chunk.size
+            else raise SpecError, "body must yield Strings or IO::Buffers, got #{chunk.inspect}"
+            end
+            yield chunk
+          end
+          Check.content_length(bytesize, @content_lengths)
+        end
+
+        def close
+          @body.close if @body.respond_to?(:close)
+        end
+      end
+      private_constant :Body
+
+      class BodyWithTrailers < Body
+        def trailers
+          Check.response_fields(@body.trailers, "trailers")
+        end
+      end
+      private_constant :BodyWithTrailers
+
+      def call(request)
+        method = request.request_method.get_string
+        http_version = request.http_version
+        request_headers = Check.request_fields(request.headers, "headers").map { |field| field.map(&:get_string) }
+        response = @app.call(Request.new(request))
+        raise SpecError, "response must be a three-element Array or a deferred response, got #{response.inspect}" unless response.is_a?(Array) ? response.size == 3 : response.respond_to?(:call)
+        map_response(response) { check_response(it, method, http_version, request_headers) }
+      end
+
+      private
+
+      def declared_content_lengths(headers)
+        headers.filter_map do |name, value|
+          next unless name == "content-length"
+          raise SpecError, "content-length must be a decimal number, got #{value.inspect}" unless Spec.valid_content_length?(value)
+          value.to_i
+        end
+      end
+
+      def check_body(body, content_lengths)
+        bytesize =
+          case body
+          when nil then 0
+          when String then body.bytesize
+          when IO::Buffer then body.size
+          else
+            raise SpecError, "body must be nil, a String, an IO::Buffer or respond to #each, got #{body.inspect}" unless body.respond_to?(:each)
+            return (body.respond_to?(:trailers) ? BodyWithTrailers : Body).new(body, content_lengths)
+          end
+        Check.content_length(bytesize, content_lengths)
+        body
+      end
+
+      def check_response(response, method, http_version, request_headers)
+        raise SpecError, "responder must be given a three-element Array or an Exception, got #{response.inspect}" unless response.is_a?(Array) && response.size == 3
+        status, headers, body = response
+        raise SpecError, "status must be an Integer in 200..599, or 101, got #{status.inspect}" unless Spec.valid_status?(status)
+        Check.response_headers(headers, status)
+        raise SpecError, "a 101 must switch to a tunnel" if status == 101 && !Spec.switches_to_tunnel?(status, headers, method, http_version, request_headers)
+        content_lengths = declared_content_lengths(headers)
+        [status, headers, check_body(body, (method == "HEAD" || status == 304) ? [] : content_lengths)]
+      rescue SpecError
+        body.close if body.respond_to?(:close)
+        raise
+      end
+    end
+  end
+end
