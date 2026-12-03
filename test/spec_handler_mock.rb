@@ -241,6 +241,17 @@ describe Nack::Handler::Mock do
     calls.must_equal [:close]
   end
 
+  it "leaves out the content-length of a 101, a 204 and a 2xx to CONNECT, keeping that of any other response" do
+    content_length = ["content-length", "0"]
+    [
+      respond("GET", "/", headers: [["upgrade", "a"]]) { [101, [["upgrade", "a"], content_length], nil] },
+      respond { [204, [content_length], nil] },
+      respond("CONNECT", "a:1") { [200, [content_length], nil] },
+      respond("CONNECT", "a:1") { [300, [content_length], nil] },
+      respond { [200, [content_length], nil] }
+    ].map { it.headers["content-length"] }.must_equal [nil, nil, nil, "0", "0"]
+  end
+
   it "delivers the tunnel once a switching response is handed over, then fails it with the condition given" do
     response = respond("GET", "/", headers: [["upgrade", "b"]], tunnel: ["a"]) do |request|
       reader = Thread.new { request.tunnel.read.get_string }

@@ -356,7 +356,9 @@ module Nack
           raise SpecError, "101 does not switch to a tunnel"
         end
         content, trailers = read_body(body)
-        Response.new(status:, headers: Headers.new(response_headers), body: content, trailers: Headers.new(trailers), interim_responses:)
+        response_headers = Headers.new(response_headers)
+        response_headers.delete("content-length") if status == 204 || exchange.switched?
+        Response.new(status:, headers: response_headers, body: content, trailers: Headers.new(trailers), interim_responses:)
       ensure
         exchange.finish
       end
