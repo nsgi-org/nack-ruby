@@ -52,6 +52,10 @@ module Nack
       value.is_a?(String) && value.ascii_only? && /\A[0-9]+\z/.match?(value)
     end
 
+    def no_content_length?(status, method)
+      status == 101 || status == 204 || (method == "CONNECT" && (200..299).cover?(status))
+    end
+
     def no_content?(status, method)
       method == "HEAD" || status == 204 || status == 205 || status == 304
     end

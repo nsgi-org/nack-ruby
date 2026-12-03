@@ -247,9 +247,8 @@ describe Nack::Handler::Mock do
       respond("GET", "/", headers: [["upgrade", "a"]]) { [101, [["upgrade", "a"], content_length], nil] },
       respond { [204, [content_length], nil] },
       respond("CONNECT", "a:1") { [200, [content_length], nil] },
-      respond("CONNECT", "a:1") { [300, [content_length], nil] },
       respond { [200, [content_length], nil] }
-    ].map { it.headers["content-length"] }.must_equal [nil, nil, nil, "0", "0"]
+    ].map { it.headers["content-length"] }.must_equal [nil, nil, nil, "0"]
   end
 
   it "delivers the tunnel once a switching response is handed over, then fails it with the condition given" do

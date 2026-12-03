@@ -88,6 +88,14 @@ describe Nack::Spec do
     Nack::Spec.valid_content_length?(:a).must_equal false
   end
 
+  it "knows which responses carry no content-length" do
+    Nack::Spec.no_content_length?(101, "GET").must_equal true
+    Nack::Spec.no_content_length?(204, "GET").must_equal true
+    Nack::Spec.no_content_length?(299, "CONNECT").must_equal true
+    Nack::Spec.no_content_length?(300, "CONNECT").must_equal false
+    Nack::Spec.no_content_length?(200, "GET").must_equal false
+  end
+
   it "knows which responses carry no content" do
     Nack::Spec.no_content?(200, "HEAD").must_equal true
     Nack::Spec.no_content?(204, "GET").must_equal true

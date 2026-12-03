@@ -14,7 +14,7 @@ module Nack
 
       def with_content_length(response, method)
         status, headers, body = response
-        return response if status == 101 || Spec.no_content?(status, method) || (method == "CONNECT" && (200..299).cover?(status))
+        return response if Spec.no_content_length?(status, method) || Spec.no_content?(status, method)
         bytesize =
           case body
           when nil then 0

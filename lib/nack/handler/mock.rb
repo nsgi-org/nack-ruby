@@ -357,7 +357,7 @@ module Nack
         end
         content, trailers = read_body(body)
         response_headers = Headers.new(response_headers)
-        response_headers.delete("content-length") if status == 204 || exchange.switched?
+        response_headers.delete("content-length") if Spec.no_content_length?(status, method)
         Response.new(status:, headers: response_headers, body: content, trailers: Headers.new(trailers), interim_responses:)
       ensure
         exchange.finish
