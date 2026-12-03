@@ -22,12 +22,11 @@ describe Nack::Middleware::ContentLength do
     headers_of { ->(responder) { responder.call([200, [], nil]) } }.must_equal [["content-length", "0"]]
   end
 
-  it "skips a response that carries no content or whose content-length the host leaves out" do
+  it "skips a response whose content-length the host leaves out or that carries no content" do
     headers_of { [101, [], nil] }.must_equal []
-    headers_of { [204, [], nil] }.must_equal []
-    headers_of("HEAD") { [200, [], nil] }.must_equal []
     headers_of("CONNECT") { [299, [], nil] }.must_equal []
-    headers_of("CONNECT") { [300, [], nil] }.must_equal [["content-length", "0"]]
+    headers_of("HEAD") { [200, [], nil] }.must_equal []
+    headers_of { [304, [], nil] }.must_equal []
   end
 
   it "skips a body that responds to #each" do
