@@ -206,9 +206,10 @@ module Nack
         status, headers, body = response
         raise SpecError, "status must be an Integer in 200..599, or 101, got #{status.inspect}" unless Spec.valid_status?(status)
         Check.response_headers(headers, status)
-        raise SpecError, "a 101 must switch to a tunnel" if status == 101 && !Spec.switches_to_tunnel?(status, headers, method, http_version, request_headers)
+        switched = Spec.switches_to_tunnel?(status, headers, method, http_version, request_headers)
+        raise SpecError, "a 101 must switch to a tunnel" if status == 101 && !switched
         content_lengths = declared_content_lengths(headers)
-        [status, headers, check_body(body, (method == "HEAD" || status == 304) ? [] : content_lengths)]
+        [status, headers, check_body(body, (Spec.no_content?(status, method) || switched) ? [] : content_lengths)]
       rescue SpecError
         body.close if body.respond_to?(:close)
         raise
