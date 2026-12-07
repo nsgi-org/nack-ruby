@@ -18,6 +18,10 @@ describe Nack::Middleware::ContentLength do
       .must_equal ["0", "2", "1"].map { [["a", "1"], ["content-length", it]] }
   end
 
+  it "appends content-length to a 205, whose content is zero-length" do
+    headers_of { [205, [], nil] }.must_equal [["content-length", "0"]]
+  end
+
   it "appends content-length to a deferred response" do
     headers_of { ->(responder) { responder.call([200, [], nil]) } }.must_equal [["content-length", "0"]]
   end

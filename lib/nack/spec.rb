@@ -57,7 +57,7 @@ module Nack
     end
 
     def no_content?(status, method)
-      method == "HEAD" || status == 204 || status == 205 || status == 304
+      method == "HEAD" || status == 204 || status == 304
     end
 
     def valid_interim_status?(status)

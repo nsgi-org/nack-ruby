@@ -99,7 +99,7 @@ describe Nack::Spec do
   it "knows which responses carry no content" do
     Nack::Spec.no_content?(200, "HEAD").must_equal true
     Nack::Spec.no_content?(204, "GET").must_equal true
-    Nack::Spec.no_content?(205, "GET").must_equal true
+    Nack::Spec.no_content?(205, "GET").must_equal false
     Nack::Spec.no_content?(304, "GET").must_equal true
     Nack::Spec.no_content?(200, "GET").must_equal false
   end

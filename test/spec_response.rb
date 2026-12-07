@@ -87,13 +87,13 @@ describe Nack::Response do
     Nack::Response.new.finish.must_equal [200, [], ""]
   end
 
-  it "drops the body and trailers of a 204, a 205 and a 304 but not of a 101" do
+  it "drops the body and trailers of a 204 and a 304 but not of a 101 or a 205" do
     res = Nack::Response.new(204, [], "a")
     res.trailers.add("b", "1")
     res.finish.must_equal [204, [], ""]
-    Nack::Response.new(205, [], "a").finish.must_equal [205, [], ""]
     Nack::Response.new(304, [], "a").finish.must_equal [304, [], ""]
     Nack::Response.new(101, [], "a").finish.must_equal [101, [], "a"]
+    Nack::Response.new(205, [], "a").finish.must_equal [205, [], "a"]
   end
 
   it "finishes into a String body when no trailer is added" do
