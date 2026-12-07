@@ -5,8 +5,8 @@ require "nack/handler/mock"
 require "nack/middleware/lint"
 
 describe Nack::Middleware::Lint do
-  def respond(method = "GET", **options, &app)
-    Nack::Handler::Mock.new(Nack::Middleware::Lint.new.wrap(app)).request(method, "/", **options)
+  def respond(method = "GET", target = "/", **options, &app)
+    Nack::Handler::Mock.new(Nack::Middleware::Lint.new.wrap(app)).request(method, target, **options)
   end
 
   def request_with(**accessors)
@@ -142,12 +142,14 @@ describe Nack::Middleware::Lint do
     (-> { respond { [200, [], [1]] } }.must_raise Nack::SpecError).message.must_equal "body must yield Strings or IO::Buffers, got 1"
   end
 
-  it "holds the body to the content-length declared, except in a response to HEAD and a 304" do
+  it "holds the body to the content-length declared, except in a response carrying no content or switching to a tunnel" do
     [nil, "é", ["é"]].map { |body| (-> { respond { [200, [["content-length", "1"]], body] } }.must_raise Nack::SpecError).message }
       .must_equal [0, 2, 2].map { "body must produce the 1 bytes content-length declares, got #{it}" }
     [IO::Buffer.for("a"), [IO::Buffer.for("a")]].map { |body| respond { [200, [["content-length", "1"]], body] }.body }.must_equal ["a"] * 2
     respond("HEAD") { [200, [["content-length", "1"]], nil] }.status.must_equal 200
-    respond { [304, [["content-length", "1"]], nil] }.status.must_equal 304
+    [204, 304].map { |status| respond { [status, [["content-length", "1"]], nil] }.status }.must_equal [204, 304]
+    respond(headers: [["upgrade", "a"]]) { [101, [["upgrade", "a"], ["content-length", "1"]], nil] }.status.must_equal 101
+    respond("CONNECT", "a:1") { [200, [["content-length", "1"]], nil] }.status.must_equal 200
   end
 
   it "gives a body #trailers only when it responds to them, raising SpecError on invalid trailers" do

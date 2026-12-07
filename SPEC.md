@@ -90,7 +90,7 @@ Requests that arrived on one connection MAY be in flight at the same time (secti
 
 `headers` MUST be an `Array` of fields and MUST NOT carry a field that governs the connection rather than the message: `connection`, `keep-alive`, `proxy-connection`, `te`, `transfer-encoding`, or, other than on a 101, `upgrade`. The host supplies whatever of these its connection needs.
 
-`headers` MAY carry a `content-length` whose value is a decimal number (RFC 9110, section 8.6) when the application knows the content's length, and the body MUST then produce exactly that many bytes. A response to HEAD MAY instead declare the length a response to the same request made with GET would have had, and a 304 the length a 200 to the same request would have had. The host leaves out any `content-length` that a 101, a 204, or a 2xx to CONNECT carries.
+`headers` MAY carry a `content-length` whose value is a decimal number (RFC 9110, section 8.6) when the application knows the content's length, and the body MUST then produce exactly that many bytes unless the response carries no content (section 4.3) or switches to a tunnel (section 6). A response to HEAD MAY instead declare the length a response to the same request made with GET would have had, and a 304 the length a 200 to the same request would have had. The host leaves out any `content-length` that a 101, a 204, or a 2xx to CONNECT carries.
 
 ### 4.3. Body
 
