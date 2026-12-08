@@ -154,6 +154,15 @@ describe Nack::Middleware::Lint do
     respond("CONNECT", "a:1") { [200, [["content-length", "1"]], nil] }.status.must_equal 200
   end
 
+  it "holds the body of a 205 to no bytes besides the content-length declared, even in a response to HEAD, except in one switching to a tunnel" do
+    ["a", ["a"]].map { |body| (-> { respond { [205, [], body] } }.must_raise Nack::SpecError).message }
+      .must_equal ["body of a 205 must produce no bytes, got 1"] * 2
+    respond { [205, [], nil] }.status.must_equal 205
+    (-> { respond { [205, [["content-length", "1"]], nil] } }.must_raise Nack::SpecError).message.must_equal "body must produce the 1 bytes content-length declares, got 0"
+    (-> { respond("HEAD") { [205, [], "a"] } }.must_raise Nack::SpecError).message.must_equal "body of a 205 must produce no bytes, got 1"
+    respond("CONNECT", "a:1") { [205, [], "a"] }.status.must_equal 205
+  end
+
   it "gives a body #trailers only when it responds to them, raising SpecError on invalid trailers" do
     call_with { [200, [], []] }[2].wont_respond_to :trailers
     body = Struct.new(:trailers) do
