@@ -35,6 +35,10 @@ module Nack
         def content_length(bytesize, content_length)
           raise SpecError, "body must produce the #{content_length} bytes content-length declares, got #{bytesize}" unless content_length.nil? || bytesize == content_length
         end
+
+        def reset_content(bytesize)
+          raise SpecError, "body of a 205 must produce no bytes, got #{bytesize}" unless bytesize == 0
+        end
       end
       private_constant :Check
 
@@ -139,9 +143,10 @@ module Nack
       private_constant :Request
 
       class Body
-        def initialize(body, content_length)
+        def initialize(body, content_length, reset_content)
           @body = body
           @content_length = content_length
+          @reset_content = reset_content
         end
 
         def each
@@ -155,6 +160,7 @@ module Nack
             yield chunk
           end
           Check.content_length(bytesize, @content_length)
+          Check.reset_content(bytesize) if @reset_content
         end
 
         def close
@@ -185,7 +191,7 @@ module Nack
 
       private
 
-      def check_body(body, content_length)
+      def check_body(body, content_length, reset_content)
         bytesize =
           case body
           when nil then 0
@@ -193,9 +199,10 @@ module Nack
           when IO::Buffer then body.size
           else
             raise SpecError, "body must be nil, a String, an IO::Buffer or respond to #each, got #{body.inspect}" unless body.respond_to?(:each)
-            return (body.respond_to?(:trailers) ? BodyWithTrailers : Body).new(body, content_length)
+            return (body.respond_to?(:trailers) ? BodyWithTrailers : Body).new(body, content_length, reset_content)
           end
         Check.content_length(bytesize, content_length)
+        Check.reset_content(bytesize) if reset_content
         body
       end
 
@@ -207,7 +214,7 @@ module Nack
         switched = Spec.switches_to_tunnel?(status, headers, method, http_version, request_headers)
         raise SpecError, "a 101 must switch to a tunnel" if status == 101 && !switched
         content_length = headers.assoc("content-length")&.last&.to_i unless Spec.no_content?(status, method) || switched
-        [status, headers, check_body(body, content_length)]
+        [status, headers, check_body(body, content_length, status == 205 && !switched)]
       rescue SpecError
         body.close if body.respond_to?(:close)
         raise
