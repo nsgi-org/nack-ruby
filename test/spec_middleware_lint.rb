@@ -92,11 +92,12 @@ describe Nack::Middleware::Lint do
     end
   end
 
-  it "raises SpecError on an invalid interim response" do
+  it "raises SpecError on an invalid interim response, letting through any content-length" do
     (-> { respond { |request| request.inform(101, []) } }.must_raise Nack::SpecError).message.must_equal "interim status must be an Integer in 100..199 other than 101, got 101"
     (-> { respond { |request| request.inform(103, nil) } }.must_raise Nack::SpecError).message.must_equal "headers must be an Array, got nil"
     (-> { respond { |request| request.inform(103, [["A", "1"]]) } }.must_raise Nack::SpecError).message.must_equal 'headers must carry fields of Strings holding a lowercase token and message text, got ["A", "1"]'
     (-> { respond { |request| request.inform(103, [["upgrade", "a"]]) } }.must_raise Nack::SpecError).message.must_equal "headers of a 103 must not carry upgrade"
+    respond { |request| [200, [], request.inform(103, [["content-length", "a"]] * 2).to_s] }.body.must_equal "true"
   end
 
   it "raises SpecError when #inform returns neither true nor false" do
@@ -129,12 +130,13 @@ describe Nack::Middleware::Lint do
     (-> { respond { [200, [["upgrade", "a"]], nil] } }.must_raise Nack::SpecError).message.must_equal "headers of a 200 must not carry upgrade"
   end
 
-  it "raises SpecError on a 101 that does not switch" do
-    (-> { respond { [101, [], nil] } }.must_raise Nack::SpecError).message.must_equal "a 101 must switch to a tunnel"
+  it "raises SpecError on more than one content-length or an invalid one, even in a response to HEAD" do
+    (-> { respond("HEAD") { [200, [["content-length", "0"]] * 2, nil] } }.must_raise Nack::SpecError).message.must_equal "headers must not carry more than one content-length"
+    (-> { respond("HEAD") { [200, [["content-length", "0.0"]], nil] } }.must_raise Nack::SpecError).message.must_equal 'content-length must be a decimal number, got "0.0"'
   end
 
-  it "raises SpecError on an invalid content-length, even in a response to HEAD" do
-    (-> { respond("HEAD") { [200, [["content-length", "0.0"]], nil] } }.must_raise Nack::SpecError).message.must_equal 'content-length must be a decimal number, got "0.0"'
+  it "raises SpecError on a 101 that does not switch" do
+    (-> { respond { [101, [], nil] } }.must_raise Nack::SpecError).message.must_equal "a 101 must switch to a tunnel"
   end
 
   it "raises SpecError on an invalid body or chunk" do
@@ -157,8 +159,9 @@ describe Nack::Middleware::Lint do
     body = Struct.new(:trailers) do
       def each
       end
-    end.new
-    (-> { respond { [200, [], body] } }.must_raise Nack::SpecError).message.must_equal "trailers must be an Array, got nil"
+    end
+    (-> { respond { [200, [], body.new] } }.must_raise Nack::SpecError).message.must_equal "trailers must be an Array, got nil"
+    (-> { respond { [200, [], body.new([["A", "1"]])] } }.must_raise Nack::SpecError).message.must_equal 'trailers must carry fields of Strings holding a lowercase token and message text, got ["A", "1"]'
   end
 
   it "closes the body of an invalid response" do

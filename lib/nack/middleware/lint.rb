@@ -16,22 +16,24 @@ module Nack
           end
         end
 
-        def response_fields(fields, name)
-          raise SpecError, "#{name} must be an Array, got #{fields.inspect}" unless fields.is_a?(Array)
-          fields.each do |field|
-            raise SpecError, "#{name} must carry fields of Strings holding a lowercase token and message text, got #{field.inspect}" unless Spec.valid_field?(field)
-          end
-        end
-
         def response_headers(headers, status)
-          response_fields(headers, "headers")
-          headers.each { |name,| raise SpecError, "headers of a #{status} must not carry #{name}" if Spec.connection_header?(name, status) }
+          raise SpecError, "headers must be an Array, got #{headers.inspect}" unless headers.is_a?(Array)
+          interim = Spec.valid_interim_status?(status)
+          content_length = nil
+          headers.each do |field|
+            raise SpecError, "headers must carry fields of Strings holding a lowercase token and message text, got #{field.inspect}" unless Spec.valid_field?(field)
+            name, value = field
+            raise SpecError, "headers of a #{status} must not carry #{name}" if Spec.connection_header?(name, status)
+            if name == "content-length" && !interim
+              raise SpecError, "headers must not carry more than one content-length" if content_length
+              raise SpecError, "content-length must be a decimal number, got #{value.inspect}" unless Spec.valid_content_length?(value)
+              content_length = value
+            end
+          end
         end
 
-        def content_length(bytesize, content_lengths)
-          content_lengths.each do |content_length|
-            raise SpecError, "body must produce the #{content_length} bytes content-length declares, got #{bytesize}" unless bytesize == content_length
-          end
+        def content_length(bytesize, content_length)
+          raise SpecError, "body must produce the #{content_length} bytes content-length declares, got #{bytesize}" unless content_length.nil? || bytesize == content_length
         end
       end
       private_constant :Check
@@ -137,9 +139,9 @@ module Nack
       private_constant :Request
 
       class Body
-        def initialize(body, content_lengths)
+        def initialize(body, content_length)
           @body = body
-          @content_lengths = content_lengths
+          @content_length = content_length
         end
 
         def each
@@ -152,7 +154,7 @@ module Nack
             end
             yield chunk
           end
-          Check.content_length(bytesize, @content_lengths)
+          Check.content_length(bytesize, @content_length)
         end
 
         def close
@@ -163,7 +165,11 @@ module Nack
 
       class BodyWithTrailers < Body
         def trailers
-          Check.response_fields(@body.trailers, "trailers")
+          trailers = @body.trailers
+          raise SpecError, "trailers must be an Array, got #{trailers.inspect}" unless trailers.is_a?(Array)
+          trailers.each do |field|
+            raise SpecError, "trailers must carry fields of Strings holding a lowercase token and message text, got #{field.inspect}" unless Spec.valid_field?(field)
+          end
         end
       end
       private_constant :BodyWithTrailers
@@ -179,15 +185,7 @@ module Nack
 
       private
 
-      def declared_content_lengths(headers)
-        headers.filter_map do |name, value|
-          next unless name == "content-length"
-          raise SpecError, "content-length must be a decimal number, got #{value.inspect}" unless Spec.valid_content_length?(value)
-          value.to_i
-        end
-      end
-
-      def check_body(body, content_lengths)
+      def check_body(body, content_length)
         bytesize =
           case body
           when nil then 0
@@ -195,9 +193,9 @@ module Nack
           when IO::Buffer then body.size
           else
             raise SpecError, "body must be nil, a String, an IO::Buffer or respond to #each, got #{body.inspect}" unless body.respond_to?(:each)
-            return (body.respond_to?(:trailers) ? BodyWithTrailers : Body).new(body, content_lengths)
+            return (body.respond_to?(:trailers) ? BodyWithTrailers : Body).new(body, content_length)
           end
-        Check.content_length(bytesize, content_lengths)
+        Check.content_length(bytesize, content_length)
         body
       end
 
@@ -208,8 +206,8 @@ module Nack
         Check.response_headers(headers, status)
         switched = Spec.switches_to_tunnel?(status, headers, method, http_version, request_headers)
         raise SpecError, "a 101 must switch to a tunnel" if status == 101 && !switched
-        content_lengths = declared_content_lengths(headers)
-        [status, headers, check_body(body, (Spec.no_content?(status, method) || switched) ? [] : content_lengths)]
+        content_length = headers.assoc("content-length")&.last&.to_i unless Spec.no_content?(status, method) || switched
+        [status, headers, check_body(body, content_length)]
       rescue SpecError
         body.close if body.respond_to?(:close)
         raise
