@@ -105,7 +105,7 @@ module Nack
       @trailers ||= Headers.new
     end
 
-    def finish
+    def to_a
       return [status, headers.to_a, ""] if status == 204 || status == 304
       trailer_fields = @trailers&.to_a
       [status, headers.to_a, (trailer_fields.nil? || trailer_fields.empty?) ? body : BodyWithTrailers.new(body, trailer_fields)]

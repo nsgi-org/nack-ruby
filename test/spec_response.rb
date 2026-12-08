@@ -79,33 +79,33 @@ describe Nack::Response do
     res.headers.to_a.must_equal [["set-cookie", "a=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=b"]]
   end
 
-  it "finishes into a status, fields and the written body" do
+  it "converts into a status, fields and the written body" do
     res = Nack::Response.new(201, [["a", "1"]], "b")
     res.write("\xFF".b)
     res.write("é")
-    res.finish.must_equal [201, [["a", "1"]], "b\xFF\xC3\xA9".b]
-    Nack::Response.new.finish.must_equal [200, [], ""]
+    res.to_a.must_equal [201, [["a", "1"]], "b\xFF\xC3\xA9".b]
+    Nack::Response.new.to_a.must_equal [200, [], ""]
   end
 
   it "drops the body and trailers of a 204 and a 304 but not of a 101 or a 205" do
     res = Nack::Response.new(204, [], "a")
     res.trailers.add("b", "1")
-    res.finish.must_equal [204, [], ""]
-    Nack::Response.new(304, [], "a").finish.must_equal [304, [], ""]
-    Nack::Response.new(101, [], "a").finish.must_equal [101, [], "a"]
-    Nack::Response.new(205, [], "a").finish.must_equal [205, [], "a"]
+    res.to_a.must_equal [204, [], ""]
+    Nack::Response.new(304, [], "a").to_a.must_equal [304, [], ""]
+    Nack::Response.new(101, [], "a").to_a.must_equal [101, [], "a"]
+    Nack::Response.new(205, [], "a").to_a.must_equal [205, [], "a"]
   end
 
-  it "finishes into a String body when no trailer is added" do
+  it "converts into a String body when no trailer is added" do
     res = Nack::Response.new(200, [], "a")
     res.trailers
-    res.finish.must_equal [200, [], "a"]
+    res.to_a.must_equal [200, [], "a"]
   end
 
   it "carries trailers on a body responding to #each" do
     res = Nack::Response.new(200, [], "a")
     res.trailers.add("b", "1")
-    _, _, body = res.finish
+    _, _, body = res.to_a
     body.to_enum(:each).to_a.must_equal ["a"]
     body.trailers.must_equal [["b", "1"]]
   end
