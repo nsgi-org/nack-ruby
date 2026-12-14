@@ -101,7 +101,7 @@ describe Nack::Handler::Mock do
     observe("GET", "/") do |request|
       [request, request.body, request.tunnel].map { (it.public_methods - Object.public_instance_methods).sort }
     end.must_equal [%i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority
-      path query headers content_length variable body trailers inform tunnel].sort, [:read], [:read]]
+      path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
   end
 
   it "delivers the body, then ends it or fails it with the condition given as a StandardError outside Nack::Error" do
@@ -202,18 +202,18 @@ describe Nack::Handler::Mock do
     calls.must_equal [:returned, :cancel, :returned]
   end
 
-  it "records the interim responses it accepts, leaving out content-length" do
-    response = respond { |request| [200, [], request.inform(103, [["a", "1"], ["content-length", "0"]]).to_s] }
-    [response.body, response.interim_responses.map { |status, headers| [status, headers.to_a] }].must_equal ["true", [[103, [["a", "1"]]]]]
-    response = respond(decline_informs: true) { |request| [200, [], request.inform(103, []).to_s] }
-    [response.body, response.interim_responses].must_equal ["false", []]
+  it "records the interim responses it accepts, leaving out content-length, and declines every one given can_inform: false" do
+    response = respond { |request| [200, [], [request.can_inform?, request.inform(103, [["a", "1"], ["content-length", "0"]])].to_s] }
+    [response.body, response.interim_responses.map { |status, headers| [status, headers.to_a] }].must_equal ["[true, true]", [[103, [["a", "1"]]]]]
+    response = respond(can_inform: false) { |request| [200, [], [request.can_inform?, request.inform(103, [["a", "1"]])].to_s] }
+    [response.body, response.interim_responses].must_equal ["[false, false]", []]
   end
 
   it "raises :inform_invalid for an invalid interim response, and :inform_responded once the response is handed over" do
     observe("GET", "/") do |request|
-      [[101, []], [103, nil], [103, ["a1"]], [103, [["a", "1", "2"]]], [103, [["A", "1"]]], [103, [["a", "\n"]]], [103, [["connection", "close"]]]]
+      [[100, []], [101, []], [103, nil], [103, ["a1"]], [103, [["a", "1", "2"]]], [103, [["A", "1"]]], [103, [["a", "\n"]]], [103, [["connection", "close"]]]]
         .map { |status, headers| (-> { request.inform(status, headers) }.must_raise Nack::Handler::Mock::Error).condition }
-    end.must_equal [:inform_invalid] * 7
+    end.must_equal [:inform_invalid] * 8
     error = -> { respond { |request| [200, [], Enumerator.new { request.inform(103, []) }] } }.must_raise Nack::Handler::Mock::Error
     error.condition.must_equal :inform_responded
   end
@@ -351,7 +351,7 @@ describe Nack::Handler::Mock do
     end
     streams.each { |stream| -> { stream.read }.must_raise Nack::SpecError }
     %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority path
-      query headers content_length body trailers tunnel].each { |name| -> { request.public_send(name) }.must_raise Nack::SpecError }
+      query headers content_length body trailers can_inform? tunnel].each { |name| -> { request.public_send(name) }.must_raise Nack::SpecError }
     -> { request.inform(103, []) }.must_raise Nack::SpecError
     respond { |request| [200, [], Enumerator.new { -> { request.variable("a") }.must_raise Nack::SpecError }] }
   end

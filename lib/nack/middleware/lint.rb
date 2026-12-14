@@ -128,8 +128,14 @@ module Nack
           Check.request_fields(@request.trailers, "trailers")
         end
 
+        def can_inform?
+          can_inform = @request.can_inform?
+          raise SpecError, "#can_inform? must return true or false, got #{can_inform.inspect}" unless can_inform == true || can_inform == false
+          can_inform
+        end
+
         def inform(status, headers)
-          raise SpecError, "interim status must be an Integer in 100..199 other than 101, got #{status.inspect}" unless Spec.valid_interim_status?(status)
+          raise SpecError, "interim status must be an Integer in 102..199, got #{status.inspect}" unless Spec.valid_interim_status?(status)
           Check.response_headers(headers, status)
           informed = @request.inform(status, headers)
           raise SpecError, "#inform must return true or false, got #{informed.inspect}" unless informed == true || informed == false

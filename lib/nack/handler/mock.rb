@@ -160,7 +160,7 @@ module Nack
 
         def initialize(exchange, method, target, http_version:, headers:, scheme: "http", remote_address: nil, remote_port: nil,
           local_address: nil, local_port: nil, connection: {}, protocol: nil, content_length: nil, variables: {}, body: [], body_error: nil,
-          trailers: [], decline_informs: false, tunnel: [], tunnel_error: nil, &on_inform)
+          trailers: [], can_inform: true, tunnel: [], tunnel_error: nil, &on_inform)
           scheme.nil? || Spec.valid_scheme?(scheme) or raise ArgumentError, "invalid scheme: #{scheme.inspect}"
           [nil, "HTTP/1.0", "HTTP/1.1", "HTTP/2", "HTTP/3"].include?(http_version) or raise ArgumentError, "invalid HTTP version: #{http_version.inspect}"
           Spec.valid_method?(method) or raise ArgumentError, "invalid method: #{method.inspect}"
@@ -217,7 +217,7 @@ module Nack
           @body = Stream.new(exchange, body, body_error) { @body_ended = true }
           @body_ended = false
           @trailers = trailers
-          @decline_informs = decline_informs
+          @can_inform = can_inform
           @on_inform = on_inform
           @tunnel = Tunnel.new(exchange, tunnel, tunnel_error)
         end
@@ -310,11 +310,16 @@ module Nack
           @trailer_buffers.map { |field| field.map(&:slice) }
         end
 
+        def can_inform?
+          @exchange.raise_if_returned(:can_inform?)
+          @can_inform
+        end
+
         def inform(status, headers)
           @exchange.raise_if_finished(:inform)
           raise Error, :inform_responded if @exchange.handed_over?
           raise Error, :inform_invalid unless valid_interim_response?(status, headers)
-          return false if @decline_informs
+          return false unless @can_inform
           @on_inform.call(status, Headers.new(headers).delete("content-length"))
           true
         end

@@ -43,6 +43,7 @@ The request object passed to `#call` provides at least these methods:
 - `variable(name)` (`IO::Buffer` or `nil`): Connection and server metadata the host reports under a lowercase, dot-separated `String` name compared bytewise, e.g. `tls.version`, `server.software`, `proxy_protocol.src_addr`. Header fields are not available here. A variable with an empty value returns an empty buffer, and `nil` means the host reports no variable under the name.
 - `body`: The request content (section 3.2).
 - `trailers` (`Array` of `[IO::Buffer, IO::Buffer]`): The trailer fields (section 3.3).
+- `can_inform?` (`true` or `false`): Whether the host transmits interim responses for the request (section 5).
 - `inform(status, headers)`: Sends an interim response (section 5).
 - `tunnel`: The bytes the client sends through a tunnel (section 6).
 
@@ -114,9 +115,9 @@ The host MAY stop wanting the response. The bridge MAY then have `body` and `tun
 
 ## 5. Interim responses
 
-`inform(status, headers)` sends an interim response ahead of the final one. `status` MUST be an `Integer` in `100..199` other than 101, which only a final response carries, and `headers` an `Array` of fields carrying none that governs the connection (section 4.2), of which the host leaves out any `content-length`.
+`inform(status, headers)` sends an interim response ahead of the final one. `status` MUST be an `Integer` in `100..199` other than 100, which the host itself sends to answer `Expect: 100-continue`, and 101, which only a final response carries, and `headers` an `Array` of fields carrying none that governs the connection (section 4.2), of which the host leaves out any `content-length`.
 
-`inform` returns `true` when the host accepts the interim response, and `false` when it declines it, as it MAY for any. The host transmits the accepted ones ahead of the final response in the order of the calls, and nothing for any other.
+`inform` returns `true` when the host accepts the interim response, and `false` when it declines it. The host declines every one when `can_inform?` is `false`, and otherwise MAY decline only a 103 carrying no field other than `content-length`. Once the host has stopped wanting the response (section 4.5), it MAY instead return `true` for one it discards. The host transmits the accepted ones ahead of the final response in the order of the calls, and nothing for any other.
 
 A failed `inform` raises as section 3.4 describes, with one of:
 
