@@ -324,8 +324,8 @@ describe Nack::Handler::Mock do
     end
   end
 
-  it "invalidates a chunk, variable or trailer at the next call of its accessor" do
-    observe("POST", "/", body: ["a", "b"], trailers: [["c", "1"]], variables: {"d" => "2"}) do |request|
+  it "invalidates a chunk or trailer at the next call of its accessor" do
+    observe("POST", "/", body: ["a", "b"], trailers: [["c", "1"]]) do |request|
       chunk = request.body.read
       request.body.read
       -> { chunk.get_string }.must_raise IO::Buffer::InvalidatedError
@@ -333,9 +333,6 @@ describe Nack::Handler::Mock do
       trailer = request.trailers.first.first
       request.trailers
       -> { trailer.get_string }.must_raise IO::Buffer::InvalidatedError
-      variable = request.variable("d")
-      request.variable("d")
-      -> { variable.get_string }.must_raise IO::Buffer::InvalidatedError
     end
   end
 
@@ -355,8 +352,8 @@ describe Nack::Handler::Mock do
     streams.each { |stream| -> { stream.read }.must_raise Nack::SpecError }
     %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority path
       query headers content_length body trailers tunnel].each { |name| -> { request.public_send(name) }.must_raise Nack::SpecError }
-    -> { request.variable("a") }.must_raise Nack::SpecError
     -> { request.inform(103, []) }.must_raise Nack::SpecError
+    respond { |request| [200, [], Enumerator.new { -> { request.variable("a") }.must_raise Nack::SpecError }] }
   end
 
   it "reraises an exception raised from #call or passed to a deferred response's responder" do

@@ -40,7 +40,7 @@ The request object passed to `#call` provides at least these methods:
 - `query` (`IO::Buffer` or `nil`): The query as received and not percent-decoded, without the leading `?`. `nil` when the request carries none or an empty one.
 - `headers` (`Array` of `[IO::Buffer, IO::Buffer]`): The header fields, except that the `cookie` fields of an HTTP/2 or HTTP/3 request are joined into one, separated by `; `. They carry no `host` (reported by `authority`), no `content-length` (reported by `content_length`), no `transfer-encoding` (already decoded), and no pseudo-header.
 - `content_length` (`Integer` or `nil`): The content length the request declared, which the application MUST NOT treat as the number of bytes `body` will deliver. `nil` when the request declared none.
-- `variable(name)` (`IO::Buffer` or `nil`): Connection and server metadata the host reports under a lowercase, dot-separated `String` name compared bytewise, e.g. `tls.version`, `server.software`, `proxy_protocol.src_addr`. Header fields are not available here. A recognized name with an empty value returns an empty buffer, and `nil` means the host does not recognize the name. A lookup the host reports as failed MUST raise.
+- `variable(name)` (`IO::Buffer` or `nil`): Connection and server metadata the host reports under a lowercase, dot-separated `String` name compared bytewise, e.g. `tls.version`, `server.software`, `proxy_protocol.src_addr`. Header fields are not available here. A variable with an empty value returns an empty buffer, and `nil` means the host reports no variable under the name.
 - `body`: The request content (section 3.2).
 - `trailers` (`Array` of `[IO::Buffer, IO::Buffer]`): The trailer fields (section 3.3).
 - `inform(status, headers)`: Sends an interim response (section 5).
@@ -152,13 +152,12 @@ A failed `tunnel` raises as section 3.4 describes, with one of:
 
 Request accessors stay usable:
 
-- `variable`, `body`, `trailers`, `inform` and `tunnel`, and the streams `body` and `tunnel` return, until the host has finished with the response, so the request and response bodies can stream at once.
+- `body`, `trailers`, `inform` and `tunnel`, and the streams `body` and `tunnel` return, until the host has finished with the response, so the request and response bodies can stream at once.
 - Every other accessor, until `#call` returns.
 
 Every buffer a request accessor returns is a read-only view over host memory. The application MUST NOT attempt to free, resize, or write through one, MUST copy any data it needs beyond the buffer's validity, and MUST NOT hand one back as part of a response. A buffer is valid while its accessor is usable, and no longer than:
 
 - for one obtained while `#call` runs, until `#call` returns;
-- for `variable`, until the next `variable` call for the same request;
 - for `trailers`, until the next `trailers` call for the same request;
 - for a chunk, until the next `#read` from the same stream.
 

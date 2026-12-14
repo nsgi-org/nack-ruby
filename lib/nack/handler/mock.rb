@@ -293,10 +293,8 @@ module Nack
         end
 
         def variable(name)
-          @exchange.raise_if_finished(:variable)
-          @variable&.free
-          @variable = (value = @variables[name]) && @exchange.buffer(value)
-          @variable&.slice
+          @exchange.raise_if_returned(:variable)
+          (value = @variables[name]) && @exchange.buffer(value).slice
         end
 
         def body
