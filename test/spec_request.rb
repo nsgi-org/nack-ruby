@@ -120,6 +120,7 @@ describe Nack::Request do
     tunnel = stream
     source = Struct.new(:connection, :protocol, :authority, :content_length, :trailers, :tunnel) do
       def variable(name) = [:variable, name]
+      def can_inform? = :can_inform?
       def inform(status, headers) = [:inform, status, headers]
     end.new(connection, protocol, authority, 1, trailers, tunnel)
     req = Nack::Request.new(source)
@@ -129,6 +130,7 @@ describe Nack::Request do
     req.content_length.must_equal 1
     req.variable("a").must_equal [:variable, "a"]
     req.trailers.must_be_same_as trailers
+    req.can_inform?.must_equal :can_inform?
     req.inform(103, []).must_equal [:inform, 103, []]
     req.tunnel.must_be_same_as tunnel
   end

@@ -61,7 +61,7 @@ module Nack
     end
 
     def valid_interim_status?(status)
-      status.is_a?(Integer) && (100..199).cover?(status) && status != 101
+      status.is_a?(Integer) && (102..199).cover?(status)
     end
 
     def upgrade_protocols(headers)

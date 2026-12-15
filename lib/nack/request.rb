@@ -123,6 +123,10 @@ module Nack
       @source.trailers
     end
 
+    def can_inform?
+      @source.can_inform?
+    end
+
     def inform(status, headers)
       @source.inform(status, headers)
     end

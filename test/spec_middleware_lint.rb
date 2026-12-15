@@ -74,7 +74,7 @@ describe Nack::Middleware::Lint do
     observe(body: nil, tunnel: nil) do |request|
       [request, request.body, request.tunnel].map { (it.public_methods - Object.public_instance_methods).sort }
     end.must_equal [%i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority
-      path query headers content_length variable body trailers inform tunnel].sort, [:read], [:read]]
+      path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
   end
 
   it "passes the rest of the request through" do
@@ -93,11 +93,19 @@ describe Nack::Middleware::Lint do
   end
 
   it "raises SpecError on an invalid interim response, letting through any content-length" do
-    (-> { respond { |request| request.inform(101, []) } }.must_raise Nack::SpecError).message.must_equal "interim status must be an Integer in 100..199 other than 101, got 101"
+    (-> { respond { |request| request.inform(100, []) } }.must_raise Nack::SpecError).message.must_equal "interim status must be an Integer in 102..199, got 100"
+    (-> { respond { |request| request.inform(101, []) } }.must_raise Nack::SpecError).message.must_equal "interim status must be an Integer in 102..199, got 101"
     (-> { respond { |request| request.inform(103, nil) } }.must_raise Nack::SpecError).message.must_equal "headers must be an Array, got nil"
     (-> { respond { |request| request.inform(103, [["A", "1"]]) } }.must_raise Nack::SpecError).message.must_equal 'headers must carry fields of Strings holding a lowercase token and message text, got ["A", "1"]'
     (-> { respond { |request| request.inform(103, [["upgrade", "a"]]) } }.must_raise Nack::SpecError).message.must_equal "headers of a 103 must not carry upgrade"
     respond { |request| [200, [], request.inform(103, [["content-length", "a"]] * 2).to_s] }.body.must_equal "true"
+  end
+
+  it "passes can_inform? through, raising SpecError when it returns neither true nor false" do
+    respond(can_inform: false) { |request| [200, [], request.can_inform?.to_s] }.body.must_equal "false"
+    request = request_with
+    def request.can_inform? = nil
+    (-> { Nack::Middleware::Lint.new.wrap(->(request) { request.can_inform? }).call(request) }.must_raise Nack::SpecError).message.must_equal "#can_inform? must return true or false, got nil"
   end
 
   it "raises SpecError when #inform returns neither true nor false" do

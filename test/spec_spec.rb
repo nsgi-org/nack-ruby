@@ -105,9 +105,9 @@ describe Nack::Spec do
   end
 
   it "accepts interim statuses" do
-    Nack::Spec.valid_interim_status?(100).must_equal true
+    Nack::Spec.valid_interim_status?(102).must_equal true
     Nack::Spec.valid_interim_status?(199).must_equal true
-    Nack::Spec.valid_interim_status?(99).must_equal false
+    Nack::Spec.valid_interim_status?(100).must_equal false
     Nack::Spec.valid_interim_status?(101).must_equal false
     Nack::Spec.valid_interim_status?(200).must_equal false
     Nack::Spec.valid_interim_status?("100").must_equal false
