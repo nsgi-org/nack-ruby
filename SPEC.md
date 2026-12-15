@@ -12,7 +12,7 @@ A Nack application is a Ruby object that responds to `#call` with one argument, 
 
 The response is handed over when `#call` returns, normally or by raising, or, for a deferred response, when the responder is called. The host has finished with the response once it has stopped reading the response body and, for a response that switches to a tunnel (section 6), `tunnel` has ended or raised, or the host has aborted the tunnel.
 
-When an application is loaded from a file, the file's last expression MUST evaluate to the application object, or to an object whose `#to_app` returns one. The bridge MUST call `#to_app` on such an object once in each Ractor that runs the application, and use the result there. When several Ractors run the application, the file's value MUST be shareable.
+When an application is loaded from a file, the file's last expression MUST evaluate to the application object, or to an object whose `#to_app` returns one. The bridge MUST call `#to_app` on such an object once for each mount in each Ractor that runs the application, and use the result there. When several Ractors run the application, the file's value MUST be shareable.
 
 ## 2. Fields
 
@@ -50,7 +50,7 @@ A bridge MUST NOT derive `scheme` from `X-Forwarded-Proto`, nor `remote_address`
 
 ### 3.1. Connection
 
-`connection` returns a `Hash` the application may store per-connection state in. The bridge MUST return the same `Hash` for every request that arrived on one connection, MUST NOT return one `Hash` for two different connections, and MUST discard it once the connection has ended. A host that terminates no transport connections reports every request as arriving on a connection of its own.
+`connection` returns a `Hash` the application may store per-connection state in. The bridge MUST return the same `Hash` for every request that arrived on one connection at one mount, MUST NOT return one `Hash` for two different connections or mounts, and MUST discard it once the connection has ended. A host that terminates no transport connections reports every request as arriving on a connection of its own.
 
 Requests that arrived on one connection MAY be in flight at the same time (section 8).
 
