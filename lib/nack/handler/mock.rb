@@ -272,6 +272,11 @@ module Nack
           @authority && @exchange.buffer(@authority).slice
         end
 
+        def base_path
+          @exchange.raise_if_returned(:base_path)
+          "".b
+        end
+
         def path
           @exchange.raise_if_returned(:path)
           @path && @exchange.buffer(@path).slice

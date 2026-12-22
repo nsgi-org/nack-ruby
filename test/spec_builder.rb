@@ -12,7 +12,7 @@ end
 
 describe Nack::Builder do
   def request(path:)
-    Nack::Request.new(Struct.new(:path).new(IO::Buffer.for(path)))
+    Nack::Request.new(Struct.new(:base_path, :path).new("", IO::Buffer.for(path)))
   end
 
   it "uses middlewares outermost first, created with arguments and a block" do

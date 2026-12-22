@@ -49,7 +49,7 @@ module Nack
     end
 
     def script_name
-      @script_name ||= ""
+      @script_name ||= @source.base_path
     end
 
     def path_info
