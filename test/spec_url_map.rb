@@ -4,7 +4,7 @@ require_relative "helper"
 
 describe Nack::URLMap do
   def request(path:, authority: nil)
-    Nack::Request.new(Struct.new(:scheme, :authority, :path).new(nil, authority && IO::Buffer.for(authority), path && IO::Buffer.for(path)))
+    Nack::Request.new(Struct.new(:scheme, :authority, :base_path, :path).new(nil, authority && IO::Buffer.for(authority), "", path && IO::Buffer.for(path)))
   end
 
   def app(name)

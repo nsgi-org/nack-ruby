@@ -20,8 +20,9 @@ describe Nack::Handler::Mock do
 
   it "builds a request from an origin-form target" do
     observe("GET", "/a?b") do |request|
-      [request.request_method.get_string, request.authority, request.path.get_string, request.query.get_string]
-    end.must_equal ["GET", nil, "/a", "b"]
+      [request.request_method.get_string, request.authority, request.base_path, request.path.get_string, request.query.get_string]
+    end.must_equal ["GET", nil, "", "/a", "b"]
+    observe("GET", "/") { it.base_path.encoding }.must_equal Encoding::BINARY
     observe("GET", "/a?") { it.query }.must_be_nil
     observe("GET", "/", headers: [["host", "a"]]) { [it.authority.get_string, it.headers] }.must_equal ["a", []]
     observe("GET", "/", headers: [["host", ""]]) { it.authority }.must_be_nil
@@ -101,7 +102,7 @@ describe Nack::Handler::Mock do
     observe("GET", "/") do |request|
       [request, request.body, request.tunnel].map { (it.public_methods - Object.public_instance_methods).sort }
     end.must_equal [%i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority
-      path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
+      base_path path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
   end
 
   it "delivers the body, then ends it or fails it with the condition given as a StandardError outside Nack::Error" do
@@ -350,7 +351,7 @@ describe Nack::Handler::Mock do
       [200, [], nil]
     end
     streams.each { |stream| -> { stream.read }.must_raise Nack::SpecError }
-    %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority path
+    %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority base_path path
       query headers content_length body trailers can_inform? tunnel].each { |name| -> { request.public_send(name) }.must_raise Nack::SpecError }
     -> { request.inform(103, []) }.must_raise Nack::SpecError
     respond { |request| [200, [], Enumerator.new { -> { request.variable("a") }.must_raise Nack::SpecError }] }

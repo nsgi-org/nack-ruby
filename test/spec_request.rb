@@ -42,11 +42,11 @@ describe Nack::Request do
   end
 
   it "reads the method, path and query" do
-    req = request(request_method: "GET", path: "/a", query: "b")
+    req = request(request_method: "GET", base_path: "/a", path: "/b", query: "c")
     req.request_method.must_equal "GET"
-    req.script_name.must_equal ""
-    req.path_info.must_equal "/a"
-    req.query_string.must_equal "b"
+    req.script_name.must_equal "/a"
+    req.path_info.must_equal "/b"
+    req.query_string.must_equal "c"
     [req.request_method, req.path_info, req.query_string].each { it.must_be :frozen? }
     request(path: nil, query: nil).then { [it.path_info, it.query_string] }.must_equal ["", ""]
     request(path: "*").path_info.must_equal "*"

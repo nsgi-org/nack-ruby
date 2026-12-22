@@ -100,6 +100,10 @@ module Nack
           @request.authority
         end
 
+        def base_path
+          @request.base_path
+        end
+
         def path
           @request.path
         end

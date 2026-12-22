@@ -74,11 +74,11 @@ describe Nack::Middleware::Lint do
     observe(body: nil, tunnel: nil) do |request|
       [request, request.body, request.tunnel].map { (it.public_methods - Object.public_instance_methods).sort }
     end.must_equal [%i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority
-      path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
+      base_path path query headers content_length variable body trailers can_inform? inform tunnel].sort, [:read], [:read]]
   end
 
   it "passes the rest of the request through" do
-    names = %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority path query headers content_length]
+    names = %i[scheme http_version remote_address remote_port local_address local_port connection request_method protocol authority base_path path query headers content_length]
     accessors = {**names.to_h { [it, it] }, request_method: IO::Buffer.for("GET"), headers: []}
     observe(**accessors) { |request| [names.to_h { [it, request.public_send(it)] }, request.variable("a")] }.must_equal [accessors, [:variable, "a"]]
   end
